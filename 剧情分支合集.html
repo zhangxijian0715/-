@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>剧情分支合集</title>
+<style>
+:root{--purple:#7c5cff;--purple-d:#5b3fd6;--line:#e3dbff;--bg:#f4f1fb;--card:#fff;--ink:#2b2440;--sub:#6b6380;--hover:#f1ecff;--mask:rgba(40,30,70,.45);--radius:12px}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;justify-content:center;align-items:flex-start}
+#app{width:100%;max-width:680px;padding:28px 18px 60px}
+.card{background:var(--card);border-radius:var(--radius);padding:22px;border:1px solid var(--line)}
+.topbar{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.back{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;color:var(--purple-d);font-weight:600;font-size:14px}
+.back:hover{background:var(--hover)}
+.gtitle{font-weight:700;font-size:18px}
+.story{font-size:16px;line-height:1.85;margin:0 0 18px}
+.story p{margin:0 0 10px}
+.btn{display:block;width:100%;text-align:left;background:var(--card);color:var(--purple-d);border:1px solid var(--line);border-radius:8px;padding:13px 16px;font-size:15px;cursor:pointer;margin:0 0 10px;font-weight:600;font-family:inherit}
+.btn:hover{background:var(--hover)}
+.statusbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.pill{background:var(--hover);color:var(--purple-d);border:1px solid var(--line);border-radius:8px;padding:4px 12px;font-size:13px;font-weight:600}
+.toast-mask{position:fixed;inset:0;background:var(--mask);display:flex;justify-content:center;align-items:center;z-index:99}
+.toast-box{background:var(--card);border-radius:var(--radius);padding:26px 28px;max-width:360px;text-align:center;border:1px solid var(--line)}
+.toast-box .m{font-size:16px;margin:0 0 18px;line-height:1.7}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}
+.gcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;cursor:pointer}
+.gcard:hover{border-color:var(--purple)}
+.gcard .nm{font-size:17px;font-weight:700;margin-bottom:6px}
+.gcard .ds{font-size:13px;color:var(--sub);line-height:1.55}
+.brand{text-align:center;margin:10px 0 22px}
+.brand .t{font-size:28px;font-weight:800;color:var(--purple-d)}
+.brand .s{color:var(--sub);font-size:14px;margin-top:6px}
+.selrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.selbtn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 14px;cursor:pointer;font-size:14px;font-weight:600;color:var(--ink);font-family:inherit}
+.selbtn:hover{background:var(--hover)}
+.selbtn.on{background:var(--hover);border-color:var(--purple);color:var(--purple-d)}
+.hint{font-size:13px;color:var(--sub);margin-top:6px}
+
+.ic{display:inline-block;}
+@media (prefers-color-scheme: dark){
+  :root{
+    --purple:#9b84ff;
+    --purple-d:#a78bff;
+    --line:#3a3350;
+    --bg:#15121f;
+    --card:#221d31;
+    --ink:#edeaf7;
+    --sub:#9d95b8;
+    --hover:#2d2740;
+    --mask:rgba(0,0,0,.55);
+  }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ================= 统一剧情分支引擎 ================= */
+const APP=document.getElementById('app');
+function resolve(v,s){return typeof v==='function'?v(s):v;}
+function toast(msg){const mask=document.createElement('div');mask.className='toast-mask';const box=document.createElement('div');box.className='toast-box';const m=document.createElement('p');m.className='m';m.innerHTML=msg;const b=document.createElement('button');b.className='btn';b.textContent='知道了';b.onclick=function(){mask.remove();};box.appendChild(m);box.appendChild(b);mask.appendChild(box);document.body.appendChild(mask);}
+let G=null,S=null;
+function startGame(game){G=game;S=JSON.parse(JSON.stringify(game.init()));S.__key=game.start;renderScene();}
+function api(){return{state:S,set:function(fn){fn(S);renderScene();},goto:function(k){S.__key=k;renderScene();},restart:function(){startGame(G);},toast:toast};}
+function applyOpt(opt){
+  if(opt.apply)opt.apply(S);
+  if(opt.toast){toast(resolve(opt.toast,S));if(!opt.goto&&!opt.roll)return;}
+  if(opt.roll){const list=resolve(opt.roll,S);const r=Math.random();let acc=0,pk=list[list.length-1];for(let i=0;i<list.length;i++){acc+=list[i].p;if(r<acc){pk=list[i];break;}}if(pk.apply)pk.apply(S);if(pk.toast)toast(resolve(pk.toast,S));if(pk.goto)S.__key=pk.goto;renderScene();return;}
+  if(opt.ui)return;
+  const g=resolve(opt.goto,S);if(g)S.__key=g;renderScene();
+}
+function renderScene(){
+  const scene=G.scenes[S.__key];APP.innerHTML='';
+  const top=document.createElement('div');top.className='topbar';
+  const back=document.createElement('button');back.className='back';back.textContent='\u8fd4\u56de';back.onclick=home;
+  const gt=document.createElement('div');gt.className='gtitle';gt.textContent=G.title;
+  top.appendChild(back);top.appendChild(gt);APP.appendChild(top);
+  const card=document.createElement('div');card.className='card';APP.appendChild(card);
+  if(G.status){const sb=document.createElement('div');sb.className='statusbar';const h=G.status(S);if(h)sb.innerHTML=h;card.appendChild(sb);}
+  const story=document.createElement('div');story.className='story';const txt=resolve(scene.text,S);if(txt)story.innerHTML=txt;card.appendChild(story);
+  if(scene.ui){scene.ui(api(),card);}
+  const opts=resolve(scene.options,S);
+  if(opts){opts.forEach(function(opt){if(opt.show&&!opt.show(S))return;const b=document.createElement('button');b.className='btn';b.innerHTML=resolve(opt.text,S);b.onclick=function(){applyOpt(opt);};card.appendChild(b);});}
+  if(scene.end){const rb=document.createElement('button');rb.className='btn';rb.textContent='\u91cd\u65b0\u5f00\u59cb';rb.onclick=function(){startGame(G);};card.appendChild(rb);}
+}
+function home(){G=null;S=null;APP.innerHTML='';
+  const brand=document.createElement('div');brand.className='brand';brand.innerHTML='<div class="t">\u5267\u60c5\u5206\u652f\u5408\u96c6</div><div class="s">\u9009\u62e9\u4e00\u6b3e\u5f00\u59cb\u4f60\u7684\u6545\u4e8b</div>';APP.appendChild(brand);
+  const grid=document.createElement('div');grid.className='grid';
+  GAMES.forEach(function(g){const c=document.createElement('div');c.className='gcard';c.innerHTML='<div class="nm">'+g.title+'</div><div class="ds">'+g.tagline+'</div>';c.onclick=function(){startGame(g);};grid.appendChild(c);});
+  APP.appendChild(grid);
+}
+const GAMES=[];
+
+/* ---------- 游戏一：空岛模拟器 ---------- */
+const sky={
+ id:'sky',title:'空岛模拟器',tagline:'一桶水一桶岩浆的生存死循环',start:'start',
+ init:function(){return{water:0,lava:0,sponge:'none',machine:'none',chest:'unopened'}},
+ status:function(s){const p=[];if(s.water>0)p.push('\u6c34\u6876x'+s.water);if(s.lava>0)p.push('\u5ca9\u6d46\u6876x'+s.lava);if(s.sponge==='wet')p.push('\u6e7f\u6d77\u7ef5');if(s.sponge==='dry')p.push('\u5e72\u6d77\u7ef5');if(s.machine==='built')p.push('\u5237\u77f3\u673a(\u5b8c\u597d)');if(s.machine==='broken')p.push('\u5237\u77f3\u673a(\u635f\u574f)');if(s.chest==='kept')p.push('\u7bb1\u5b50');const t=p.length?p.join('\u3001'):'\u7a7a\u624b';return '<span class="pill">\u80cc\u5305\uff1a'+t+'</span>';},
+ scenes:{
+  start:{text:'\u4f60\u7ad9\u5728\u7a7a\u5c9b\u4e2d\u592e\u3002\u811a\u8fb9\u6709\u4e00\u4e2a\u5f00\u5c40\u7bb1\u5b50\u3002',options:[{text:'\u6253\u5f00\u5f00\u5c40\u7bb1\u5b50',goto:'chest'},{text:'\u82e6\u7b49\u6750\u6599\u81ea\u5df1\u9001\u4e0a\u95e8',goto:'wait1'}]},
+  wait1:{text:'\u4f60\u5750\u5728\u7a7a\u5c9b\u4e0a\u7b49\u4e86\u4e00\u4f1a\u513f\u3002\u4ec0\u4e48\u4e5f\u6ca1\u53d1\u751f\u3002',options:[{text:'\u7ee7\u7eed\u82e6\u7b49',goto:'wait2'},{text:'\u4e0d\u7b49\u4e86\uff0c\u53bb\u5f00\u7bb1\u5b50',goto:'chest'}]},
+  wait2:{text:'\u4f60\u7ee7\u7eed\u7b49\u3002\u5929\u4e0a\u98d8\u8fc7\u4e00\u6735\u4e91\uff0c\u7136\u540e\u4ec0\u4e48\u90fd\u6ca1\u6709\u4e86\u3002',options:[{text:'\u7ee7\u7eed\u82e6\u7b49',goto:'wait3'},{text:'\u4e0d\u7b49\u4e86\uff0c\u53bb\u5f00\u7bb1\u5b50',goto:'chest'}]},
+  wait3:{text:'\u5929\u9ed1\u4e86\u3002\u4f60\u542c\u5230\u50f5\u5c38\u4f4e\u6c89\u7684\u543c\u53eb\u58f0\u3002',options:[{text:'\u7ee7\u7eed\u82e6\u7b49',goto:'dieZ'},{text:'\u4e0d\u7b49\u4e86\uff0c\u53bb\u5f00\u7bb1\u5b50',goto:'chest'}]},
+  dieZ:{end:true,text:'\u4f60\u6b7b\u4e86\u3002\u4f60\u88ab\u50f5\u5c38\u6253\u6b7b\u4e86\u3002'},
+  dieE:{end:true,text:'\u4f60\u6b7b\u4e86\u3002\u672b\u5f71\u4eba\u628a\u4f60\u649e\u4e0b\u4e86\u7a7a\u5c9b\u3002'},
+  dieS:{end:true,text:'\u4f60\u6b7b\u4e86\u3002\u4f60\u88ab\u5c0f\u767d\u5c04\u6b7b\u4e86\u3002'},
+  chest:{text:'\u4f60\u6253\u5f00\u4e86\u7bb1\u5b50\u3002\u91cc\u9762\u6709\u4e00\u6876\u6c34\u548c\u4e00\u6876\u5ca9\u6d46\u3002<br>\u4f60\u62ff\u4ec0\u4e48\uff1f',options:[
+    {text:'\u4e24\u4e2a\u90fd\u62ff',apply:function(s){s.water=1;s.lava=1;},goto:'deal'},
+    {text:'\u53ea\u62ff\u6c34',apply:function(s){s.water=1;s.lava=0;},goto:'deal'},
+    {text:'\u53ea\u62ff\u5ca9\u6d46',apply:function(s){s.water=0;s.lava=1;},goto:'deal'}]},
+  deal:{text:'\u7bb1\u5b50\u8fd8\u5728\u811a\u8fb9\u3002\u4f60\u600e\u4e48\u5904\u7406\u5b83\uff1f',options:[
+    {text:'\u9500\u6bc1\u7bb1\u5b50',apply:function(s){s.chest='destroyed';},goto:'after'},
+    {text:'\u7559\u4e0b\u7bb1\u5b50',apply:function(s){s.chest='kept';},goto:'after'}]},
+  after:{text:function(s){if(s.water>=1&&s.lava>=1)return '\u6750\u6599\u9f50\u5168\u3002\u4f60\u53ef\u4ee5\u5236\u4f5c\u5237\u77f3\u673a\u4e86\u3002';if(s.water>=1&&s.lava===0)return s.chest==='kept'?'\u4f60\u7f3a\u5ca9\u6d46\u3002\u4f46\u7bb1\u5b50\u8fd8\u5728\uff0c\u91cc\u9762\u8fd8\u6709\u4e00\u6876\u5ca9\u6d46\u3002':'\u4f60\u7f3a\u5ca9\u6d46\uff0c\u4f46\u7bb1\u5b50\u5df2\u7ecf\u88ab\u4f60\u9500\u6bc1\u4e86\u3002<br>\u4f60\u53ea\u80fd\u7b49\u3002';if(s.water===0&&s.lava>=1)return s.chest==='kept'?'\u4f60\u7f3a\u6c34\u3002\u4f46\u7bb1\u5b50\u8fd8\u5728\uff0c\u91cc\u9762\u8fd8\u6709\u4e00\u6876\u6c34\u3002':'\u4f60\u7f3a\u6c34\uff0c\u4f46\u7bb1\u5b50\u5df2\u7ecf\u88ab\u4f60\u9500\u6bc1\u4e86\u3002<br>\u4f60\u53ea\u80fd\u7b49\u3002';return '\u4f60\u4ec0\u4e48\u90fd\u6ca1\u6709\u3002';},options:function(s){if(s.water>=1&&s.lava>=1)return[{text:'\u5236\u4f5c\u5237\u77f3\u673a',apply:function(x){x.water-=1;x.lava-=1;x.machine='built';},goto:'built'}];if(s.water>=1&&s.lava===0){if(s.chest==='kept')return[{text:'\u4ece\u7bb1\u5b50\u91cc\u8865\u9f50\u5ca9\u6d46',apply:function(x){x.lava=1;},goto:'built'}];return[{text:'\u82e6\u7b49',goto:'waitE1'}];}if(s.water===0&&s.lava>=1){if(s.chest==='kept')return[{text:'\u4ece\u7bb1\u5b50\u91cc\u8865\u9f50\u6c34',apply:function(x){x.water=1;},goto:'built'}];return[{text:'\u82e6\u7b49',goto:'waitE1'}];}return[{text:'\u91cd\u65b0\u5f00\u59cb',goto:'start'}];}},
+  waitE1:{text:'\u4ec0\u4e48\u4e5f\u6ca1\u53d1\u751f\u3002',options:[{text:'\u7ee7\u7eed\u82e6\u7b49',goto:'waitE2'}]},
+  waitE2:{text:'\u5929\u9ed1\u4e86\u3002\u4e00\u53ea\u672b\u5f71\u4eba\u51fa\u73b0\u5728\u4f60\u8eab\u540e\u3002',options:[{text:'\u7ee7\u7eed\u7b49',goto:'dieE'}]},
+  built:{text:'\u4f60\u6446\u597d\u4e86\u6c34\u548c\u5ca9\u6d46\uff0c\u5237\u77f3\u673a\u5f00\u59cb\u5de5\u4f5c\u3002<br>\u4f60\u6210\u529f\u5237\u51fa\u4e86\u51e0\u5757\u77f3\u5934\u3002<br>\u4f60\u4e0d\u5c0f\u5fc3\u5728\u5237\u77f3\u673a\u65c1\u8fb9\u653e\u4e86\u4e00\u5757\u6d77\u7ef5\uff01<br>\u6d77\u7ef5\u77ac\u95f4\u5438\u8d70\u4e86\u6240\u6709\u6c34\u6e90\uff0c\u5237\u77f3\u673a\u505c\u4e86\u3002',options:[{text:'\u628a\u6d77\u7ef5\u62ff\u51fa\u6765\u70e7\u5e72',apply:function(s){s.sponge='wet';s.machine='broken';},goto:'burn'}]},
+  burn:{text:'\u6e7f\u6d77\u7ef5\u9700\u8981\u70e7\u5e72\u3002\u4f60\u7ffb\u627e\u71c3\u6599\u3002',options:function(s){const o=[{text:'\u7528\u7164\u70ad\u70e7',goto:'burnNoCoal'}];if(s.lava>=1)o.push({text:'\u7528\u5ca9\u6d46\u6876\u70e7\u6d77\u7ef5',apply:function(x){x.lava-=1;x.sponge='dry';x.water+=1;},goto:'afterBurn'});return o;}},
+  burnNoCoal:{text:'\u4f60\u7ffb\u904d\u4e86\u7a7a\u5c9b\uff0c\u4e00\u5757\u7164\u70ad\u90fd\u6ca1\u6709\u3002<br>\u4f60\u53ea\u80fd\u6539\u7528\u5ca9\u6d46\u6876\u3002',options:function(s){if(s.lava>=1)return[{text:'\u7528\u5ca9\u6d46\u6876\u70e7\u6d77\u7ef5',apply:function(x){x.lava-=1;x.sponge='dry';x.water+=1;},goto:'afterBurn'}];return[{text:'\u6ca1\u6709\u5ca9\u6d46\u4e86\u2026\u2026',goto:'burn'}];}},
+  afterBurn:{text:'\u6d77\u7ef5\u70e7\u5e72\u4e86\u3002\u4f60\u5f97\u5230\u4e86\u5e72\u6d77\u7ef5\u548c1\u6876\u6c34\u3002<br>\u5ca9\u6d46\u6876\u7528\u6389\u4e86\u3002\u73b0\u5728\u4f60\u6709\u4e00\u6876\u6c34\uff0c\u4f46\u6ca1\u6709\u5ca9\u6d46\u3002',options:[{text:'\u53bb\u6876\u91cc\u770b\u770b',goto:'bucket'}]},
+  bucket:{text:'\u6876\u91cc\u53ea\u6709\u6c34\u3002\u6ca1\u6709\u5ca9\u6d46\u3002',options:[{text:'\u82e6\u7b49\u65b0\u5ca9\u6d46',goto:'waitS1'}]},
+  waitS1:{text:'\u4f60\u5750\u5728\u7a7a\u5c9b\u4e0a\u7b49\u5ca9\u6d46\u3002\u5929\u9ed1\u4e86\u3002',options:[{text:'\u7ee7\u7eed\u7b49',goto:'waitS2'}]},
+  waitS2:{text:'\u4f60\u542c\u5230\u9aa8\u9abc\u78b0\u649e\u7684\u58f0\u97f3\u3002\u4e00\u53ea\u5c0f\u767d\u5728\u9ed1\u6697\u4e2d\u7784\u51c6\u4e86\u4f60\u3002',options:[{text:'\u7ee7\u7eed\u7b49',goto:'dieS'}]}
+ }
+};GAMES.push(sky);
+
+/* ---------- 游戏二：超级面 ---------- */
+function sBuyOpt(s){const o=[];if(s.noodleType==='fire'){o.push({text:'直接制作',goto:function(x){const r=Math.random();if(r<0.3){x.__route='fail';}else if(Math.random()<0.2){x.__route='spicy';}else{x.__route='win';}return 'fireRes';}});return o;}o.push({text:'直接冲泡',roll:[{p:0.8,goto:'cookWin'},{p:0.2,goto:'cookLoseBrew'}]});o.push({text:'用捞面的做法',roll:[{p:0.4,goto:'cookWin'},{p:0.6,goto:'cookLoseBoil'}]});return o;}
+function sBuyText(s){if(s.teaAndOrangeUsed)return '小猪买到了面。但刚才喝了凉茶又吃了橘子，肚子已经有点胀，根本吃不下。它只好去买整肠丸帮助消化。';if(s.fromFireLoop)return '虽然刚才被凉茶折腾了一通，但面就在眼前，它决定再战一次。';return '钱包确实心疼，但终究买到了。';}
+const noodle={
+ id:'noodle',title:'超级面',tagline:'小猪半夜饿了，一碗面的连锁灾难',start:'home',
+ init:function(){return{noodleType:null,teaCount:0,teaUsed:false,orangeUsed:false,snackUsed:false,teaAndOrangeUsed:false,fromFireLoop:false,__route:null}},
+ status:function(s){const p=[];if(s.noodleType)p.push(s.noodleType==='super'?'超级面':'火鸡面');if(s.teaUsed)p.push('凉茶已喝');if(s.orangeUsed)p.push('橘子已吃');if(s.snackUsed)p.push('过期零食');const t=p.length?p.join('\u3001'):'还没吃东西';return '<span class="pill">'+t+'</span>';},
+ scenes:{
+  home:{text:'小猪晚上饿了，想吃面。它想吃什么面？',options:[
+   {text:'超级面',apply:function(s){s.noodleType='super';s.fromFireLoop=false;},goto:'find'},
+   {text:'火鸡面',apply:function(s){s.noodleType='fire';s.fromFireLoop=false;},goto:'find'}]},
+  find:{text:function(s){return s.noodleType==='fire'?'小猪决定吃火鸡面。火鸡面家里没有，只能出去买。':'小猪决定吃超级面。它在家里翻找。';},options:function(s){if(s.noodleType==='fire')return[{text:'出去外面买',goto:'vFire'}];return[{text:'在卧室找',goto:'bedroom'},{text:'在厨房找',goto:'kitchen'},{text:'在茶几找',goto:'teatable'},{text:'出去外面买',goto:'vSuper'}];}},
+  bedroom:{text:'卧室里只有枕头和被子，没有吃的。',options:[
+   {text:'吃枕头',toast:'枕头不能吃！！！！！'},{text:'吃被子',toast:'被子不能吃！！！！！'},
+   {text:'返回',goto:'find'}]},
+  kitchen:{text:'厨房里有一口空锅、半瓶酱油，还有一包过期零食。',options:function(s){const o=[];if(!s.snackUsed)o.push({text:'吃过期零食',apply:function(x){x.snackUsed=true;},goto:'stomach'});o.push({text:'不吃',goto:'find'});return o;}},
+  stomach:{end:true,text:function(s){if(s.snackUsed)return '小猪吃坏了肚子，下楼买了整肠丸，吃了之后肚子总算好了一点，能睡了。<br><br>虽然没吃上那碗面，但至少不难受了。';return '小猪喝了凉茶又吃了橘子，肚子胀得吃不下那碗面。它下楼买了整肠丸，吃完总算能睡了。<br><br>虽然没吃上那碗面，但至少不难受了。';}},
+  teatable:{text:function(s){let d='茶几上';if(!s.teaUsed&&!s.orangeUsed)d+='有一杯凉茶和几个橘子。';else if(!s.teaUsed)d+='还有一杯凉茶，橘子已经吃完了。';else if(!s.orangeUsed)d+='凉茶已经喝完了，还有几个橘子。';else d+='凉茶喝完了，橘子也吃完了，什么都没有了。';return d;},options:function(s){const o=[];if(!s.teaUsed)o.push({text:'喝凉茶垫肚子',apply:function(x){x.teaUsed=true;if(x.orangeUsed)x.teaAndOrangeUsed=true;},goto:'teaMsg'});if(!s.orangeUsed)o.push({text:'吃橘子垫肚子',apply:function(x){x.orangeUsed=true;if(x.teaUsed)x.teaAndOrangeUsed=true;},goto:'orangeMsg'});o.push({text:'返回',goto:'find'});return o;}},
+  teaMsg:{text:'小猪端起凉茶喝了一口，太苦了，直接吐了出来。肚子还是饿。',options:[{text:'返回',goto:'teatable'}]},
+  orangeMsg:{text:'小猪剥开橘子吃了。橘子酸酸甜甜，但一个根本吃不饱。肚子还在叫。',options:[{text:'返回',goto:'teatable'}]},
+  vSuper:{text:'小猪来到楼下的自动售货机。一碗超级面标价很贵。',options:[{text:'咬牙买',roll:[{p:0.05,goto:'vBroken'},{p:0.95,goto:'buy'}]},{text:'换一家',goto:'convSuper'}]},
+  vFire:{text:'小猪来到楼下的自动售货机。火鸡面标价很贵。',options:[{text:'咬牙买',roll:[{p:0.05,goto:'vBroken'},{p:0.95,goto:'buy'}]},{text:'换一家',goto:'convFire'},{text:'不买了',goto:'starve'}]},
+  vBroken:{text:'小猪投了币，售货机嘎嘎响了几声，然后不动了。面没掉下来，售货机坏掉了。',options:[{text:'怒骂一顿',goto:'vAngry'},{text:'打电话给客服',goto:'vService'}]},
+  vAngry:{text:'小猪对着售货机怒骂了一顿。这时一只小猫刚好下来买水，听到小猪发火，吓得赶紧跑走了。',options:[{text:'追上去道歉',goto:'vApology'},{text:'赶紧逃离',goto:'vEscape'}]},
+  vApology:{text:'小猪追上去向小猫道歉。小猫看它态度诚恳，原谅了它。小猪想了想，还是去便利店买吧。',options:[{text:'去便利店',goto:function(s){return s.noodleType==='fire'?'convFire':'convSuper';}}]},
+  vEscape:{text:'小猪觉得太丢脸了，赶紧跑回家。过了一会儿肚子又饿了，只能去便利店了。',options:[{text:'去便利店',goto:function(s){return s.noodleType==='fire'?'convFire':'convSuper';}}]},
+  vService:{text:'小猪打电话给售货机客服。客服说派人来修，但最快也要明天。今晚是吃不上了，只能去便利店。',options:[{text:'去便利店',goto:function(s){return s.noodleType==='fire'?'convFire':'convSuper';}}]},
+  convSuper:{text:'要去便利店买超级面吗？',options:[{text:'去便利店',goto:'buy'},{text:'不去便利店',goto:'starve'}]},
+  convFire:{text:'要去便利店买火鸡面吗？',options:[{text:'去便利店',goto:'buy'},{text:'不去便利店',goto:'starve'}]},
+  buy:{text:function(s){return sBuyText(s);},options:function(s){if(s.teaAndOrangeUsed)return[{text:'去买整肠丸',goto:'stomach'}];return sBuyOpt(s);}},
+  fireRes:{text:function(s){if(s.__route==='fail')return '失败了。火鸡面太辣，小猪呛得眼泪直流，根本吃不了。饿了一晚上。';return '小猪做好了火鸡面，辣得满头大汗，但越吃越上瘾。';},options:function(s){if(s.__route==='fail')return[{text:'重新开始',goto:'fireFail'}];if(s.__route==='spicy')return[{text:'爬起来去茶几喝凉茶',goto:'teaFire'}];return[{text:'心满意足地睡了',goto:'winSleep'}];}},
+  fireFail:{end:true,text:'火鸡面太辣，小猪根本吃不了，饿了一晚上。'},
+  winSleep:{end:true,text:'小猪吃完火鸡面，心满意足地睡了。'},
+  teaFire:{text:function(s){return s.teaCount===0?'躺下后胃里像着了火，翻来覆去睡不着。它起来喝下第一瓶凉茶。<br>凉茶很苦，能不能压住辣，就看这一口了……':'它又灌下第二瓶凉茶。<br>又苦又辣，能不能扛住，就看这一瓶了……';},options:function(s){if(s.teaCount===0)return[{text:'喝下这瓶凉茶',roll:[{p:0.5,goto:'winTea'},{p:0.5,apply:function(x){x.teaCount=1;},goto:'teaFire'}]}];return[{text:'喝下第二瓶凉茶',roll:[{p:0.5,goto:'winTea'},{p:0.5,apply:function(x){x.noodleType='super';x.teaCount=0;x.fromFireLoop=true;},goto:'vSuper'}]}];}},
+  winTea:{end:true,text:'小猪喝完凉茶，总算能睡了。虽然有点苦，但比辣着睡不着强。'},
+  cookWin:{end:true,text:'香气扑鼻，美餐一顿。小猪吃得干干净净。'},
+  cookLoseBrew:{end:true,text:'失败了。水放少了，面饼没泡开。小猪饿了一晚上。'},
+  cookLoseBoil:{end:true,text:'失败了。火候没掌握好，面全坨了。小猪饿了一晚上。'},
+  starve:{end:true,text:'小猪回到家倒头就睡。几个小时后饿醒了，下楼发现售货机和便利店都关门了。饿了一晚上。'}
+ }
+};GAMES.push(noodle);
+
+/* ---------- 游戏三：有朋自远方来 ---------- */
+const PUN=[{id:1,name:' 100个俯卧撑',d:6},{id:2,name:' 10公里越野跑',d:7},{id:3,name:'背诵《孟子》全文',d:9},{id:4,name:'扛两桶水上8楼',d:5},{id:5,name:'倒立冥想1小时',d:4},{id:6,name:'对着沙袋打500拳',d:6},{id:7,name:'徒手爬墙20趟',d:8},{id:8,name:'做200个深蹲',d:5},{id:9,name:'连续后空翻50次',d:10},{id:10,name:'解100道微积分题',d:7}];
+function rate(d){return Math.max(0,1-(d-1)*0.0889);}
+const ICON_OK='<svg class="ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#2f9e63" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><polyline points="20 6 9 17 4 12"/></svg>';
+const ICON_NO='<svg class="ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#c0504d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>';
+function friendRxn(c){const r={0:['','彻底崩溃','朋友一项都没完成！瘫在地上，对你怒吼："你这是在折磨我还是在锻炼我？！我跟你绝交！！！" 说完爬着离开了。'],1:['','极度愤怒','朋友只完成了1项，气得浑身发抖："我大老远跑来，你就让我做这个？绝交！" 摔门而去。'],2:['','非常不满','朋友完成了2项，黑着脸："你这待客之道真是绝了。从今天起，我们不再是朋友。" 头也不回地走了。'],3:['','勉强完成','朋友居然全部完成了！但心力交瘁："我做到了，但你给我记着，咱俩的友谊到此为止。" 转身离开。']};return r[c]||r[0];}
+function teaUI(api,card){const s=api.state;const keys=[['cup','杯子'],['tea','奶茶'],['taro','芋泥'],['boba','波波']];const row=document.createElement('div');row.className='selrow';function draw(){row.innerHTML='';keys.forEach(function(k){const b=document.createElement('button');b.className='selbtn'+(s.milk[k[0]]?' on':'');b.textContent=(s.milk[k[0]]?'[已选] ':'[未选] ')+k[1];b.onclick=function(){const n=Object.keys(s.milk).filter(function(x){return s.milk[x];}).length;if(s.milk[k[0]]){s.milk[k[0]]=false;}else{if(n>=3){toast('只能选3项配料！你已经选满了。');return;}s.milk[k[0]]=true;}draw();};row.appendChild(b);});}draw();card.appendChild(row);const go=document.createElement('button');go.className='btn';go.textContent='确认下单！';go.onclick=function(){const n=Object.keys(s.milk).filter(function(x){return s.milk[x];}).length;if(n!==3){toast('必须正好选择3项配料！现在选了 '+n+'项。');return;}api.goto('milkRes');};card.appendChild(go);}
+function punishUI(api,card){const s=api.state;const row=document.createElement('div');row.className='selrow';const cnt=document.createElement('div');cnt.className='hint';function draw(){row.innerHTML='';PUN.forEach(function(p){const on=s.sel.indexOf(p.id)>=0;const b=document.createElement('button');b.className='selbtn'+(on?' on':'');b.textContent=(on?'[已选] ':'[未选] ')+p.name+'（难度'+p.d+'，成功率'+Math.round(rate(p.d)*100)+'%）';b.onclick=function(){const i=s.sel.indexOf(p.id);if(i>=0){s.sel.splice(i,1);}else{if(s.sel.length>=3){toast('已经选了3项了！不能再多了，朋友会死的 ');return;}s.sel.push(p.id);}draw();};row.appendChild(b);});cnt.textContent='已选锻炼：'+s.sel.length+'/3';}draw();card.appendChild(row);card.appendChild(cnt);const go=document.createElement('button');go.className='btn';go.textContent='执行这3项锻炼！（让朋友做）';go.onclick=function(){if(s.sel.length!==3){toast('必须正好选择3项锻炼！现在选了 '+s.sel.length+'项。');return;}s.__res=[];s.__done=0;s.sel.forEach(function(id){const p=PUN.filter(function(x){return x.id===id;})[0];const ok=Math.random()<rate(p.d);s.__res.push({name:p.name,ok:ok,rate:Math.round(rate(p.d)*100)});if(ok)s.__done++;});api.goto('exec');};card.appendChild(go);}
+const friend={
+ id:'friend',title:'有朋自远方来',tagline:'朋友远道而来，你怎么招待？',start:'start',
+ init:function(){return{milk:{cup:false,tea:false,taro:false,boba:false},sel:[],__res:[],__done:0,whyPunish:null}},
+ scenes:{
+  start:{text:'老朋友远道而来，风尘仆仆站在你家门口。你笑着迎上去，心里想：',options:[
+   {text:'不亦说乎 —— 热情招待',goto:'treat'},
+   {text:'必先苦其心志，劳其筋骨 —— 先磨炼一番',apply:function(x){x.whyPunish='start';},goto:'punish'}]},
+  treat:{text:'你决定热情款待！朋友眼睛一亮："我想喝奶茶！"你拿出手机准备点单。',options:[
+   {text:'请朋友喝奶茶（勾选配料）',goto:'milkTea'},
+   {text:'要不……还是锻炼一下？',apply:function(x){x.whyPunish='treat';},goto:'punish'}]},
+  milkTea:{text:'请帮朋友勾选奶茶配料：<br>注意：只能选 <b>3项</b>！朋友有强迫症，缺一样会暴怒！',ui:teaUI},
+  milkRes:{text:function(s){const miss={cup:'杯子',tea:'奶茶',taro:'芋泥',boba:'波波'};let m='芋泥';for(const k in s.milk){if(!s.milk[k]){m=miss[k];break;}}return '你帮朋友点好了奶茶。<br>朋友喝了一口，脸色大变：<br> "什么？！芋泥波波奶茶竟然没有 <b>'+m+'</b> ？！"<br>朋友气得把奶茶摔在桌上："你连杯奶茶都点不好！"<br>为了安抚朋友，你决定让他 <b>"苦其心志，劳其筋骨"</b> 发泄一下 ';},options:[{text:'让朋友开始锻炼……',apply:function(x){x.whyPunish='milk';},goto:'punish'}]},
+  punish:{text:function(s){if(s.whyPunish==='milk')return '为了安抚朋友，你决定让他好好"锻炼"一下。请从10种项目中选3种折磨ta：<br>注意：难度越高，完成概率越低！';if(s.whyPunish==='treat')return '朋友正等着喝奶茶，你却突然改了主意——不如先让他活动活动筋骨。请从10种项目中选3种折磨ta：<br>注意：难度越高，完成概率越低！';return '老朋友远道而来，你决定先好好"磨炼"他一番。请从10种项目中选3种折磨ta：<br>注意：难度越高，完成概率越低！';},ui:punishUI},
+  exec:{end:true,text:function(s){let h='你让朋友依次完成：<br>';s.__res.forEach(function(r){h+='<div>'+(r.ok?ICON_OK:ICON_NO)+' '+r.name+'（成功率'+r.rate+'%）</div>';});const rx=friendRxn(s.__done);h+='<br><b>完成：'+s.__done+'/3 项</b><br><br>'+rx[0]+' <b>'+rx[1]+'</b><br>'+rx[2];return h;}}
+ }
+};GAMES.push(friend);
+
+/* ---------- 游戏四：体育课 ---------- */
+const ABIL={pig:40,cat:80,fox:55,squirrel:65};
+const PNAME={pig:'小猪',cat:'小猫',fox:'小狐狸',squirrel:'小松鼠'};
+function addF(s,d){['pig','cat','fox','squirrel'].forEach(function(k){if(d[k])s[k]+=d[k];});}
+function rnd(n){return Math.floor(Math.random()*n);}
+function calcR2(s,partner,angry){const base=ABIL[partner],fav=s[partner];const ang=angry?(fav>=5?2:(fav>=-4?5:8)):0;const pw=Math.max(5,Math.min(95,base-fav*1.5+ang));const you=Math.random()<(100-pw)/100;let d;if(you){d=fav>=10?-5:fav>=5?-3:fav>=-4?0:fav>=-9?3:5;}else{d=fav>=10?5:fav>=5?3:fav>=-4?0:fav>=-9?-3:-5;}s[partner]+=d;const pn=PNAME[partner];const winT=you?'你赢了！':'你输了。';let fl;if(you){fl=partner==='cat'?'小猫愣了一下："……有点意思。"':partner==='fox'?'小狐狸笑着摇头："输了输了。"':'小猪喘着气："看来我得加练了。"';}else{fl=partner==='cat'?'小猫甩下一句："差距太大了。"':partner==='fox'?'小狐狸摆摆手："慢慢来。"':'小猪低着头："对不起，拖你后腿了。"';}s.__r2='【第二轮：'+pn+'】<br><br>'+winT+'<br><br>'+fl+'<br><br>'+pn+'对你的好感度'+(d>0?'上升了':(d<0?'下降了':'没有变化'))+'。<br><br>准备进入第三轮：跳绳！';}
+function jumpUI(api,card){const s=api.state;const st=document.createElement('div');st.className='story';card.appendChild(st);let score=0,sec=30,iv=null,started=false;function keyH(e){if(e.key==='Enter'){e.preventDefault();score++;st.innerHTML=(started?'':'开始！<br><br>')+'时间：'+sec+'秒<br>当前计数：'+score+'次<br>（按 Enter 键跳绳）';started=true;}}st.innerHTML='30 秒跳绳，按 Enter 键计数。';const go=document.createElement('button');go.className='btn';go.textContent='准备好了！开始 30 秒计时';go.onclick=function(){go.remove();let c=3;const cd=setInterval(function(){c--;if(c>0){st.innerHTML='准备... '+c;}else{clearInterval(cd);started=true;st.innerHTML='开始！<br><br>时间：'+sec+'秒<br>当前计数：0 次<br>（按 Enter 键跳绳）';document.addEventListener('keydown',keyH);iv=setInterval(function(){sec--;if(sec<=0){clearInterval(iv);document.removeEventListener('keydown',keyH);s.__jump=score;api.goto('jumpRes');}else{st.innerHTML='时间：'+sec+'秒<br>当前计数：'+score+'次<br>（按 Enter 键跳绳）';}},1000);}},800);};card.appendChild(go);}
+const gym={
+ id:'gym',title:'体育课',tagline:'分组跑步、跳绳，攻略四位动物同学',start:'start',
+ init:function(){return{pig:0,cat:0,fox:0,squirrel:0,catRejected:false,__r1:'',__r2:'',__r2p:null,__jump:0}},
+ status:function(s){function p(k){const v=s[k];return '<span class="pill">'+PNAME[k]+' '+v+'</span>';}return p('pig')+p('cat')+p('fox')+p('squirrel');},
+ scenes:{
+  start:{text:'体育老师吹哨集合。<br><br>"今天分组跑步，两人一组。你选哪个项目？"',options:[
+   {text:'选 50 米跑',goto:'d50'},{text:'选 200 米跑',goto:'d200'},
+   {text:'装病不去',goto:'sick'}]},
+  sick:{end:true,text:'你捂着肚子说："老师，我不舒服。"<br>体育老师盯着你："装病是吧？罚跑两圈，现在。"<br>全班都看到了，四位同学的好感度都下降了。'},
+  d50:{text:'你选了 50 米跑。<br>"行，但早晚都得测完，200 米回头补上。"<br>谁当你的搭档？',options:[{text:'选小猪（体育不好）',goto:'p50'},{text:'选小猫（体育最好）',goto:'c50'}]},
+  d200:{text:'你选了 200 米跑。<br>"行，但早晚都得测完，50 米回头补上。"<br>谁当你的搭档？',options:[{text:'选小狐狸（成绩普通）',goto:'f200'},{text:'选小松鼠（体育还可以）',goto:'sq200'}]},
+  p50:{text:'你选了小猪跑 50 米。<br>他小声说："我跑得慢，别嫌弃我。"<br>（你的胜率约 60%）',options:[
+   {text:'放水，陪他慢慢跑',apply:function(s){addF(s,{pig:10});s.__r1='你放慢脚步，和小猪并肩冲线。<br>小猪眼睛亮亮的："谢谢你……真的谢谢你。"';},goto:'r1'},
+   {text:'不放水，自己冲',apply:function(s){if(Math.random()<0.8){addF(s,{pig:-10});s.__r1='你全力冲刺第一个冲线，小猪落在最后默默走开。<br>你突然觉得赢了比赛，却输了点什么。';}else{addF(s,{pig:5});s.__r1='你踩到石子摔了一跤。小猪跑过来扶你："你没事吧？我扶你去医务室。"';}},goto:'r1'}]},
+  c50:{text:'你选了小猫跑 50 米。<br>他瞥你一眼："行，别拖我后腿。"<br>（你的胜率约 20%）',options:[
+   {text:'放水',apply:function(s){addF(s,{cat:-10});s.__r1='你故意放慢，小猫没能拿第一，冷着脸："你什么意思？故意让我的？"<br>"下次别选我。"';},goto:'r1'},
+   {text:'不放水',apply:function(s){addF(s,{cat:-10});s.__r1='你拼命跑但小猫太快了。他回头："拖后腿。" 然后头也不回地走了。';},goto:'r1'}]},
+  f200:{text:'你选了小狐狸跑 200 米。<br>他笑了笑："一起跑吧。"<br>（你的胜率约 45%）',options:[
+   {text:'放水',apply:function(s){addF(s,{fox:8});s.__r1='你和小狐狸并肩跑完。他擦了擦汗："挺轻松的，下次还一起跑？"';},goto:'r1'},
+   {text:'不放水',apply:function(s){addF(s,{fox:3});s.__r1='你们一路较劲同时冲线。小狐狸伸手："平手啊。下次再来。"';},goto:'r1'}]},
+  sq200:{text:'你选了小松鼠跑 200 米。<br>他扬了扬下巴："行啊，跟紧点。"<br>（你的胜率约 35%）',options:[
+   {text:'放水',apply:function(s){addF(s,{squirrel:-5});s.__r1='你故意放慢，小松鼠第一个冲线，回头一笑："就这？我还以为多厉害。"';},goto:'r1'},
+   {text:'不放水',apply:function(s){if(Math.random()<0.2){s.__r1='你全力冲刺但小松鼠更快："就这？" 你咬着牙不服气。';addF(s,{squirrel:-5});}else{s.__r1='REMATCH';}},goto:function(s){return s.__r1==='REMATCH'?'sqR':'r1';}}]},
+  sqR:{text:'你全力冲刺第一个冲线。<br>小松鼠脸色不好看："再来一次。刚才没准备好。"',options:[
+   {text:'接受挑战',apply:function(s){addF(s,{squirrel:-15,pig:5,cat:5,fox:5});s.__r1='第二回你拼尽全力再次冲线。小松鼠喘了很久："……你赢了。我服了。" 小猪在人群里朝你笑了笑。';},goto:'r1'},
+   {text:'拒绝挑战',apply:function(s){addF(s,{squirrel:-10});s.__r1='你摇头："不跑了，赢了就是赢了。" 小松鼠涨红脸："你耍赖！" 转身走了。';},goto:'r1'}]},
+  r1:{text:function(s){return s.__r1+'<br><br>准备进入第二轮……';},options:[{text:'进入第二轮',apply:function(s){s.__r2p=['pig','cat','fox'][rnd(3)];},goto:'r2draw'}]},
+  r2draw:{text:function(s){const pn=PNAME[s.__r2p];if(s.__r2p==='cat')return '第二轮你抽到了小猫。他瞥你一眼："第二轮还是我。运气不错。"<br>你要跟他比吗？';return '第二轮你抽到了 '+pn+'作为搭档。<br>准备好了吗？';},options:function(s){if(s.__r2p==='cat')return[{text:'接受比赛',apply:function(x){calcR2(x,'cat',false);},goto:'r2'},{text:'拒绝比赛',goto:'r2reject'}];return[{text:'比赛开始！',apply:function(x){calcR2(x,x.__r2p,false);},goto:'r2'}];}},
+  r2reject:{text:'你摇了摇头："我想换个人。"<br>小猫冷着脸走开了（好感度下降）。<br>小猪和小狐狸还在，你想选谁？',options:[{text:'选小猪',apply:function(x){addF(x,{cat:-5});calcR2(x,'pig',true);},goto:'r2'},{text:'选小狐狸',apply:function(x){addF(x,{cat:-5});calcR2(x,'fox',true);},goto:'r2'}]},
+  r2:{text:function(s){return s.__r2;},options:[{text:'进入第三轮：跳绳',goto:'jumpIntro'}]},
+  jumpIntro:{text:'===== 第三轮：跳绳 =====<br><br>30 秒跳绳，看你能跳多少个。',ui:jumpUI},
+  jumpRes:{end:true,text:function(s){const sc=s.__jump;if(sc>200){['pig','cat','fox','squirrel'].forEach(function(k){s[k]-=15;});return '你跳了 '+sc+'次。<br>体育老师沉默五秒："30 秒跳 '+sc+' 你当我傻？"<br>成绩无效！所有人好感度大幅下降！<br><br>最终：小猪'+s.pig+' / 小猫'+s.cat+' / 小狐狸'+s.fox+' / 小松鼠'+s.squirrel;}const ai={pig:30+rnd(31),cat:70+rnd(31),fox:50+rnd(26),squirrel:55+rnd(26)};const cfg={pig:[5,0,-3,'小猪'],cat:[3,-5,-8,'小猫'],fox:[4,-2,-5,'小狐狸'],squirrel:[2,-8,-10,'小松鼠']};let h='你的成绩：'+sc+'次<br><br>';['pig','cat','fox','squirrel'].forEach(function(k){const d=sc-ai[k];const v=d>=20?cfg[k][0]:(d>=5?(k==='cat'||k==='fox'||k==='squirrel'?cfg[k][1]:cfg[k][0]):(d>=-4?0:cfg[k][2]));s[k]+=v;h+=cfg[k][3]+'：'+ai[k]+'次，好感度'+(v>0?'+'+v:(v<0?v:'不变'))+'<br>';});h+='<br>===== 全部结束 =====<br>小猪'+s.pig+' / 小猫'+s.cat+' / 小狐狸'+s.fox+' / 小松鼠'+s.squirrel;return h;}}
+ }
+};GAMES.push(gym);
+
+/* ---------- 启动：进入首页（选择游戏） ---------- */
+home();
+</script>
+</body>
+</html>
